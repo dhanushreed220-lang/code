@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Settings — ProManage</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/main.css"/>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content" id="pageContent"></main>
+  </div>
+</div>
+<script src="js/db.js"></script>
+<script src="js/app.js"></script>
+<script>
+const user = App.requireAuth();
+if (user) {
+  App.renderSidebar('settings');
+  App.renderTopbar('Settings', 'Home / Settings');
+  renderSettings();
+}
+
+function renderSettings() {
+  document.getElementById('pageContent').innerHTML = `
+    <div style="max-width:760px">
+      <!-- Company Info -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title">🏢 Company Settings</span></div>
+        <div class="card-body">
+          <div class="form-row">
+            <div class="form-group"><label>Company Name</label><input type="text" id="compName" value="ProManage Corp" /></div>
+            <div class="form-group"><label>Industry</label><input type="text" id="compIndustry" value="Technology" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Company Email</label><input type="email" id="compEmail" value="hello@promanage.com" /></div>
+            <div class="form-group"><label>Website</label><input type="text" id="compWeb" value="https://promanage.com" /></div>
+          </div>
+          <div class="form-group"><label>Description</label><textarea id="compDesc">Leading project management solution for modern teams.</textarea></div>
+          <button class="btn btn-primary" onclick="App.toast('Company settings saved!','success')">Save Settings</button>
+        </div>
+      </div>
+
+      <!-- Roles & Permissions -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title">🔐 Roles & Permissions</span></div>
+        <div class="card-body">
+          <div style="margin-bottom:16px">
+            ${[
+              { role:'Admin', icon:'👑', color:'#8b5cf6', perms:['Create/Delete users','Approve/Reject projects','View all reports','Manage announcements','Full system access'] },
+              { role:'Manager', icon:'📋', color:'#3b82f6', perms:['Create projects (needs approval)','Manage team tasks','View team reports','Post announcements','Manage own projects'] },
+              { role:'Employee', icon:'👤', color:'#4ade80', perms:['View assigned projects','Update task status','Log time entries','View announcements','Message team members'] },
+            ].map(r=>`
+              <div style="padding:16px;background:#fafafa;border-radius:12px;margin-bottom:10px;border:1px solid var(--border)">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                  <span style="font-size:20px">${r.icon}</span>
+                  <span style="font-family:Syne,sans-serif;font-weight:700;font-size:15px;color:${r.color}">${r.role}</span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  ${r.perms.map(p=>`<span style="font-size:11px;padding:4px 10px;border-radius:20px;background:${r.color}18;color:${r.color};font-weight:500">✓ ${p}</span>`).join('')}
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <!-- Notification Settings -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title">🔔 Notification Preferences</span></div>
+        <div class="card-body">
+          ${[
+            ['Project approvals','Notify when projects are approved/rejected',true],
+            ['Task assignments','Notify when tasks are assigned to you',true],
+            ['Messages','Notify on new team messages',true],
+            ['Deadline reminders','Notify 2 days before task deadlines',false],
+            ['Announcements','Notify on new announcements',true],
+          ].map(([label,desc,def])=>`
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)">
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--text)">${label}</div>
+                <div style="font-size:12px;color:var(--text3)">${desc}</div>
+              </div>
+              <label style="position:relative;display:inline-block;width:44px;height:24px;cursor:pointer">
+                <input type="checkbox" ${def?'checked':''} style="opacity:0;width:0;height:0" onchange="App.toast('Preference saved','success')"/>
+                <span style="position:absolute;inset:0;background:${def?'#4ade80':'#ddd'};border-radius:24px;transition:.3s"></span>
+                <span style="position:absolute;left:${def?'22':'2'}px;top:2px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 4px rgba(0,0,0,.2)"></span>
+              </label>
+            </div>`).join('')}
+          <button class="btn btn-primary" style="margin-top:12px" onclick="App.toast('Notification settings saved!','success')">Save Preferences</button>
+        </div>
+      </div>
+
+      <!-- Data Management -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title">💾 Data Management</span></div>
+        <div class="card-body">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:#fafafa;border-radius:10px;border:1px solid var(--border)">
+              <div>
+                <div style="font-size:13px;font-weight:600">Export All Data</div>
+                <div style="font-size:12px;color:var(--text3)">Download all projects, tasks, and employee data as JSON</div>
+              </div>
+              <button class="btn btn-ghost" onclick="exportData()">⬇️ Export</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:#fafafa;border-radius:10px;border:1px solid var(--border)">
+              <div>
+                <div style="font-size:13px;font-weight:600">Reset Demo Data</div>
+                <div style="font-size:12px;color:var(--text3)">Restore all sample data to its original state</div>
+              </div>
+              <button class="btn btn-ghost" onclick="resetData()">↺ Reset</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:#fff5f5;border-radius:10px;border:1px solid #fca5a5">
+              <div>
+                <div style="font-size:13px;font-weight:600;color:#dc2626">Clear All Data</div>
+                <div style="font-size:12px;color:#f87171">Permanently delete all data (cannot be undone)</div>
+              </div>
+              <button class="btn btn-danger" onclick="clearData()">🗑 Clear All</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- System Info -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">ℹ️ System Info</span></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            ${[
+              ['Version','1.0.0'],
+              ['Storage','localStorage (browser)'],
+              ['Users',DB.getUsers().length],
+              ['Projects',DB.getProjects().length],
+              ['Tasks',DB.getTasks().length],
+              ['Time Entries',DB.getTimeLogs().length],
+            ].map(([k,v])=>`
+              <div style="padding:10px 14px;background:#fafafa;border-radius:10px">
+                <div style="font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.6px">${k}</div>
+                <div style="font-size:14px;font-weight:700;color:var(--text);margin-top:2px">${v}</div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function exportData() {
+  const data = {
+    users: DB.getUsers(),
+    projects: DB.getProjects(),
+    tasks: DB.getTasks(),
+    timeLogs: DB.getTimeLogs(),
+    announcements: DB.getAnnouncements(),
+    exportedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`promanage-backup-${new Date().toISOString().split('T')[0]}.json`; a.click();
+  App.toast('Data exported!','success');
+}
+
+function resetData() {
+  App.confirm('Reset all data to demo state?', ()=>{
+    ['pm_users','pm_projects','pm_tasks','pm_timelogs','pm_notifications','pm_announcements','pm_messages'].forEach(k=>localStorage.removeItem(k));
+    DB.seedData();
+    App.toast('Data reset to demo state!','success');
+    renderSettings();
+  });
+}
+
+function clearData() {
+  App.confirm('⚠️ This will delete ALL data permanently. Are you absolutely sure?', ()=>{
+    ['pm_users','pm_projects','pm_tasks','pm_timelogs','pm_notifications','pm_announcements','pm_messages','pm_session'].forEach(k=>localStorage.removeItem(k));
+    App.toast('All data cleared. Redirecting to login...','info');
+    setTimeout(()=>window.location.href='index.html', 1500);
+  });
+}
+</script>
+</body>
+</html>
